@@ -7,7 +7,7 @@
     <div class="collapse navbar-collapse" id="navbarNav">
       <ul class="navbar-nav">
         <li class="nav-item">
-          <a class="nav-link active" aria-current="page" href="#">Entradas</a>
+          <a class="nav-link"  href="bandeja.php">Entradas</a>
         </li>
         <li class="nav-item">
           <a class="nav-link" href="#">Salidas</a>
@@ -20,7 +20,7 @@
         </li>
        
         <li class="nav-item">
-          <a class="nav-link" href="logout.php">Cerrar Sesión</a>
+          <a class="nav-link" href="#">Cerrar Sesión</a>
       </ul>
     </div>
   </div>

@@ -37,5 +37,28 @@ aqui va el formulario para crear un flujo
 </table>    
 
 <?php
+    $sql = "SELECT * FROM condicional";
+    $resultado = mysqli_query($conexion, $sql);
+?>
+<br>
+<h2>Condicionales existentes</h2>
+<table>
+    <tr>
+        <th>Flujo</th>
+        <th>Proceso</th>
+        <th>SI</th>
+        <th>No</th>
+    </tr>
+    <?php while ($condicional = mysqli_fetch_assoc($resultado)) { ?>
+        <tr>
+            <td><?php echo $condicional['flujo']; ?></td>
+            <td><?php echo $condicional['proceso']; ?></td>
+            <td><?php echo $condicional['si']; ?></td>
+            <td><?php echo $condicional['no']; ?></td>
+        </tr>
+    <?php } ?>
+</table>
+
+<?php
     include "footer.php";
 ?>
