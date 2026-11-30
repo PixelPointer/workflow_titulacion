@@ -25,7 +25,11 @@ if (!$registro) {
 }
 
 $_SESSION["correo"] = $registro["correo"];
-$_SESSION["rol"] = $registro["rol"];
+$_SESSION["rol"] = $registro["rol_id"];
+$_SESSION["nombre"] = $registro["nombre"];
+$_SESSION["id"] = $registro["id"];
+$_SESSION["apellido"] = $registro["apellido"];
+
 
 header("Location: bandeja.php");
 exit;
