@@ -20,7 +20,7 @@
         </li>
        
         <li class="nav-item">
-          <a class="nav-link" href="#">Cerrar Sesión</a>
+          <a class="nav-link" href="cerrar_sesion.php">Cerrar Sesión</a>
       </ul>
     </div>
   </div>
