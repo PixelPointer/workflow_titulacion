@@ -18,7 +18,7 @@ while ($flujo = mysqli_fetch_assoc($resultado)) {
     echo "<div class='card-body'>";
     echo "<h5 class='card-title'>" . $flujo['pantalla'] . "</h5>";
     echo    "<p class='card-text'>Comienza realizando el proceso: " . $flujo['proceso'] . "</p>";
-    echo    "<a href='#' class='btn btn-primary'>COMENZAR</a>";
+    echo    "<a href='motor.php?flujo=" . urlencode($flujo['flujo']) . "&proceso=" . urlencode($flujo['proceso']) . "' class='btn btn-primary'>COMENZAR</a>";
     echo "</div>";
     echo "</div>";
 }
