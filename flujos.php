@@ -12,6 +12,8 @@
 ?>
 
 
+<div class="container">
+
 <h2>Flujos existentes</h2>
 
 <table class="table table-striped">
@@ -71,6 +73,8 @@
         </tr>
     <?php } ?>
 </table>
+
+</div>
 
 <?php
     include "footer.php";
