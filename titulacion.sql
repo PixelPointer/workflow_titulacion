@@ -380,7 +380,39 @@ ALTER TABLE `tribunal`
 --
 ALTER TABLE `usuario`
   ADD CONSTRAINT `usuario_ibfk_1` FOREIGN KEY (`rol_id`) REFERENCES `rol` (`id`);
+
+-- ACTUALIZACION PARTE 4: PROCESOS P5 A P11
+
+
+UPDATE condicional
+SET si = 'p7', no = 'p4'
+WHERE flujo = 'f1' AND proceso = 'p6';
+
+INSERT INTO usuario (nombre, apellido, correo, contrasena, rol_id)
+SELECT 'Pedro', 'Quispe', 'pedro.quispe@example.com', '12345', 5
+WHERE NOT EXISTS (
+    SELECT 1 FROM usuario
+    WHERE correo = 'pedro.quispe@example.com'
+);
+
+INSERT INTO usuario (nombre, apellido, correo, contrasena, rol_id)
+SELECT 'Rosa', 'Mamani', 'rosa.mamani@example.com', '12345', 5
+WHERE NOT EXISTS (
+    SELECT 1 FROM usuario
+    WHERE correo = 'rosa.mamani@example.com'
+);
+
+INSERT INTO usuario (nombre, apellido, correo, contrasena, rol_id)
+SELECT 'Diego', 'Condori', 'diego.condori@example.com', '12345', 5
+WHERE NOT EXISTS (
+    SELECT 1 FROM usuario
+    WHERE correo = 'diego.condori@example.com'
+);
+
 COMMIT;
+
+
+
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
