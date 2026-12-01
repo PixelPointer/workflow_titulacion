@@ -8,6 +8,7 @@ if (!isset($_SESSION['id'])) {
 }
 
 include "conexion.inc.php";
+$tituloPagina = 'Bandeja de entrada';
 include "header.php";
 include "navbar.php";
 
@@ -50,59 +51,75 @@ $resultado = mysqli_query($conexion, $sql);
 $cantidad = mysqli_num_rows($resultado);
 ?>
 
-<div class="container mt-4">
+<main class="container page-body">
 
-    <h3>Bienvenido <?php echo $_SESSION['nombre'] . " " . $_SESSION['apellido']; ?></h3>
-
-    <h4 class="mt-3">PROCESOS PENDIENTES</h4>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+            <div class="text-muted small text-uppercase fw-semibold">Bandeja de entrada</div>
+            <h2 class="fw-bold mb-0">Hola, <?php echo esc($_SESSION['nombre'] . " " . $_SESSION['apellido']); ?></h2>
+        </div>
+        <div class="d-flex gap-3 flex-wrap">
+            <div class="stat-card <?php echo $cantidad > 0 ? 'is-warn' : 'is-ok'; ?>">
+                <div class="stat-icon"><i class="bi <?php echo $cantidad > 0 ? 'bi-hourglass-split' : 'bi-check2-circle'; ?>"></i></div>
+                <div><strong><?php echo $cantidad; ?></strong><span>Trámites pendientes</span></div>
+            </div>
+        </div>
+    </div>
 
     <!-- Buscador -->
-    <form method="GET" action="bandeja.php" class="d-flex gap-2 mb-3">
-        <input type="text" name="buscar" class="form-control"
-               placeholder="Nro. de tramite o titulo"
-               value="<?php echo htmlspecialchars($buscar); ?>">
+    <form method="GET" action="bandeja.php" class="d-flex gap-2 mb-4">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="buscar" class="form-control"
+                   placeholder="Buscar por nro. de trámite o título"
+                   value="<?php echo htmlspecialchars($buscar); ?>">
+        </div>
         <button type="submit" class="btn btn-primary">Buscar</button>
-        <a href="bandeja.php" class="btn btn-secondary">Limpiar</a>
+        <a href="bandeja.php" class="btn btn-outline-secondary">Limpiar</a>
     </form>
 
-    <!-- Alerta con la cantidad de tramites -->
-    <?php if ($cantidad > 0) { ?>
-        <div class="alert alert-warning">Tramites pendientes: <?php echo $cantidad; ?></div>
-    <?php } else { ?>
-        <div class="alert alert-success">No hay tramites pendientes.</div>
-    <?php } ?>
-
-    <table class="table table-bordered table-striped">
-        <thead>
-            <tr>
-                <th>Nro. Tramite</th>
-                <th>Titulo del proyecto</th>
-                <th>Proceso</th>
-                <th>Pantalla</th>
-                <th>Fecha de inicio</th>
-                <th>Accion</th>
-            </tr>
-        </thead>
-
-        <tbody>
-        <?php while ($fila = mysqli_fetch_assoc($resultado)) { ?>
-            <tr>
-                <td><?php echo $fila['nro_tramite']; ?></td>
-                <td><?php echo htmlspecialchars($fila['titulo'] ?? 'Sin titulo'); ?></td>
-                <td><?php echo $fila['proceso']; ?></td>
-                <td><?php echo $fila['pantalla']; ?></td>
-                <td><?php echo $fila['fecha_ini']; ?></td>
-                <td>
-                    <a class="btn btn-primary"
-                       href="despachador.php?flujo=<?php echo $fila['flujo']; ?>&proceso=<?php echo $fila['proceso']; ?>&nro_tramite=<?php echo $fila['nro_tramite']; ?>">
-                       Atender
-                    </a>
-                </td>
-            </tr>
+    <div class="card-soft">
+        <?php if ($cantidad > 0) { ?>
+        <div class="table-responsive">
+            <table class="table table-modern align-middle">
+                <thead>
+                    <tr>
+                        <th>Nro. trámite</th>
+                        <th>Título del proyecto</th>
+                        <th>Proceso</th>
+                        <th>Pantalla</th>
+                        <th>Fecha de inicio</th>
+                        <th class="text-end">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php while ($fila = mysqli_fetch_assoc($resultado)) { ?>
+                    <tr>
+                        <td><strong>N.º <?php echo (int) $fila['nro_tramite']; ?></strong></td>
+                        <td><?php echo htmlspecialchars($fila['titulo'] ?? 'Sin título'); ?></td>
+                        <td><span class="badge-soft"><?php echo esc(strtoupper($fila['proceso'])); ?></span></td>
+                        <td><?php echo esc(nombre_pantalla($fila['pantalla'])); ?></td>
+                        <td class="text-muted"><?php echo esc(fecha_corta($fila['fecha_ini'])); ?></td>
+                        <td class="text-end">
+                            <a class="btn btn-primary btn-sm"
+                               href="despachador.php?flujo=<?php echo urlencode($fila['flujo']); ?>&proceso=<?php echo urlencode($fila['proceso']); ?>&nro_tramite=<?php echo (int) $fila['nro_tramite']; ?>">
+                               Atender <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </td>
+                    </tr>
+                <?php } ?>
+                </tbody>
+            </table>
+        </div>
+        <?php } else { ?>
+        <div class="empty-state">
+            <i class="bi bi-inbox"></i>
+            <strong>No hay trámites pendientes</strong>
+            <div>Cuando un trámite llegue a tu rol, aparecerá aquí.</div>
+        </div>
         <?php } ?>
-        </tbody>
-    </table>
+    </div>
 
-</div>
+</main>
 
 <?php include "footer.php"; ?>

@@ -20,7 +20,7 @@ $resultado = mysqli_stmt_get_result($sql);
 $registro = mysqli_fetch_assoc($resultado);
 
 if (!$registro) {
-    header("Location: index.php");
+    header("Location: index.php?error=1");
     exit;
 }
 
