@@ -4,6 +4,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx        = pantalla_contexto($conexion, 'subsanacion');
+$guardado   = datos_pantalla($conexion, $ctx);
 $nro        = (int) $ctx['nro_tramite'];
 $idProyecto = (int) $ctx['id_proyecto'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
@@ -12,7 +13,7 @@ $hist       = historial_tramite($conexion, $nro);
 $previa     = ultima_observacion($conexion, $nro, $ctx['proceso']);
 $siguiente  = info_proceso($conexion, $ctx['flujo'], $ctx['proceso_siguiente']);
 
-$respuesta = '';
+$respuesta = isset($guardado['respuesta']) ? (string) $guardado['respuesta'] : '';
 $errores   = array();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -132,6 +133,7 @@ render_errores($errores);
       <div class="card-head"><i class="bi bi-clock-history"></i> Historial del trámite</div>
       <div class="card-pad"><?php render_timeline($hist); ?></div>
     </div>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
   </div>
 </div>
 <?php pantalla_fin(); ?>

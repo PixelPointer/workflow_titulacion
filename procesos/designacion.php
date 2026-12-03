@@ -3,6 +3,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx = pantalla_contexto($conexion, 'designacion');
+$guardado = datos_pantalla($conexion, $ctx);
 $nro = (int) $ctx['nro_tramite'];
 $idProyecto = (int) $ctx['id_proyecto'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
@@ -18,6 +19,9 @@ $stmt = $conexion->prepare("SELECT docente_id, cargo FROM tribunal WHERE id_proy
 $stmt->bind_param('i', $idProyecto); $stmt->execute(); $r = $stmt->get_result();
 while ($f = $r->fetch_assoc()) $actuales[$f['cargo']] = (int)$f['docente_id'];
 $stmt->close();
+foreach (array('presidente' => 'PRESIDENTE', 'secretario' => 'SECRETARIO', 'vocal' => 'VOCAL') as $clave => $cargo) {
+    if (isset($guardado[$clave])) $actuales[$cargo] = (int)$guardado[$clave];
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $presidente = (int)($_POST['presidente'] ?? 0);
@@ -69,6 +73,7 @@ render_errores($errores);
       <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-save"></i> Guardar designación y continuar</button>
       <a href="../bandeja.php" class="btn btn-outline-secondary w-100 mt-2">Volver a la bandeja</a>
     </form>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
   </div>
 </div>
 <?php pantalla_fin(); ?>

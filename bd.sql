@@ -99,3 +99,13 @@ INSERT INTO usuario (nombre, apellido, correo, contrasena, rol_id) VALUES
 INSERT INTO postulante (matricula, usuario_id, carrera) VALUES
 ('2021001', 1, 'informatica'),
 ('2021002', 2, 'estadistica');
+
+-- Borradores de las pantallas de proceso (datos al retroceder con "Anterior")
+CREATE TABLE IF NOT EXISTS proceso_datos (
+    nro_tramite INT NOT NULL,
+    flujo VARCHAR(3) NOT NULL,
+    proceso VARCHAR(3) NOT NULL,
+    datos TEXT NOT NULL,
+    fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (nro_tramite, flujo, proceso)
+);

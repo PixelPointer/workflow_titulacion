@@ -56,6 +56,26 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Al pulsar "Anterior", copia lo escrito en la pantalla al formulario
+    // del motor para que se guarde como borrador del proceso.
+    document.querySelectorAll('form[data-form-anterior]').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            var origen = document.querySelector('form:not([data-form-anterior])');
+            if (!origen) { return; }
+            Array.prototype.forEach.call(origen.elements, function (campo) {
+                if (!campo.name || campo.disabled) { return; }
+                if (campo.type === 'file' || campo.type === 'submit' ||
+                    campo.type === 'button' || campo.type === 'reset') { return; }
+                if ((campo.type === 'checkbox' || campo.type === 'radio') && !campo.checked) { return; }
+                var oculto = document.createElement('input');
+                oculto.type = 'hidden';
+                oculto.name = campo.name;
+                oculto.value = campo.value;
+                form.appendChild(oculto);
+            });
+        });
+    });
+
     // Evita enviar dos veces el mismo formulario
     document.querySelectorAll('form[data-once]').forEach(function (form) {
         form.addEventListener('submit', function () {

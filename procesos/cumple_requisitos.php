@@ -4,6 +4,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx        = pantalla_contexto($conexion, 'cumple_requisitos');
+$guardado   = datos_pantalla($conexion, $ctx);
 $nro        = (int) $ctx['nro_tramite'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
 $docs       = documentos_proyecto($conexion, (int) $ctx['id_proyecto']);
@@ -15,7 +16,7 @@ $destinos = destinos_condicional($conexion, $ctx['flujo'], $ctx['proceso']);
 $destSi   = info_proceso($conexion, $ctx['flujo'], $destinos['si']);
 $destNo   = info_proceso($conexion, $ctx['flujo'], $destinos['no']);
 
-$observacion = '';
+$observacion = isset($guardado['observacion']) ? (string) $guardado['observacion'] : '';
 $errores     = array();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -126,6 +127,7 @@ render_errores($errores);
       </div>
       <a href="../bandeja.php" class="btn btn-outline-secondary w-100">Volver a la bandeja</a>
     </form>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
   </div>
 </div>
 <?php pantalla_fin(); ?>

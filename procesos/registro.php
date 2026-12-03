@@ -4,6 +4,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx        = pantalla_contexto($conexion, 'registro');
+$guardado   = datos_pantalla($conexion, $ctx);
 $idProyecto = (int) $ctx['id_proyecto'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
 $tutores    = lista_tutores($conexion);
@@ -16,9 +17,9 @@ $modalidades = array(
     'TRABAJO DIRIGIDO' => array('Trabajo dirigido', 'bi-people'),
 );
 
-$titulo    = (string) $ctx['titulo'];
-$modalidad = (string) $ctx['modalidad'];
-$tutorId   = (int) $ctx['tutor_id'];
+$titulo    = isset($guardado['titulo']) ? (string) $guardado['titulo'] : (string) $ctx['titulo'];
+$modalidad = isset($guardado['modalidad']) ? (string) $guardado['modalidad'] : (string) $ctx['modalidad'];
+$tutorId   = isset($guardado['tutor_id']) ? (int) $guardado['tutor_id'] : (int) $ctx['tutor_id'];
 $errores   = array();
 
 $tienePerfil = false;
@@ -183,4 +184,5 @@ render_errores($errores);
     </div>
   </div>
 </form>
+<?php render_boton_anterior($conexion, $ctx); ?>
 <?php pantalla_fin(); ?>

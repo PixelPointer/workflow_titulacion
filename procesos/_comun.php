@@ -6,6 +6,7 @@
 session_start();
 require_once __DIR__ . '/../conexion.inc.php';
 require_once __DIR__ . '/../ayudas.php';
+require_once __DIR__ . '/../persistencia.inc.php';
 
 const PDF_MAX_BYTES = 10485760; // 10 MB
 
@@ -179,6 +180,128 @@ function info_proceso(mysqli $db, string $flujo, $proceso): ?array
     return $fila ? $fila : null;
 }
 
+/**
+ * Predecesores declarados en la BD para un proceso dentro de un MISMO flujo.
+ * Se consideran las transiciones normales (flujo_proceso.proceso_siguiente)
+ * y las decisiones condicionales (condicional.si / condicional.no).
+ *
+ * El JOIN con flujo_proceso en el caso condicional evita que un proceso que
+ * solo existe en otro flujo sea tratado como predecesor de este.
+ */
+function predecesores_flujo(mysqli $db, string $flujo, string $proceso): array
+{
+    $lista = array();
+
+    $sql = "SELECT DISTINCT fp.proceso
+            FROM flujo_proceso fp
+            WHERE fp.flujo = ? AND LOWER(fp.proceso_siguiente) = ?
+              AND LOWER(fp.proceso) <> ?";
+    $stmt = $db->prepare($sql);
+    $stmt->bind_param('sss', $flujo, $proceso, $proceso);
+    $stmt->execute();
+    foreach ($stmt->get_result() as $fila) {
+        $lista[] = strtolower((string) $fila['proceso']);
+    }
+    $stmt->close();
+
+    $sql = "SELECT DISTINCT c.proceso
+            FROM condicional c
+            INNER JOIN flujo_proceso fp
+                    ON fp.flujo = c.flujo AND LOWER(fp.proceso) = LOWER(c.proceso)
+            WHERE c.flujo = ? AND (LOWER(c.si) = ? OR LOWER(c.no) = ?)
+              AND LOWER(c.proceso) <> ?";
+    $stmt = $db->prepare($sql);
+    $stmt->bind_param('ssss', $flujo, $proceso, $proceso, $proceso);
+    $stmt->execute();
+    foreach ($stmt->get_result() as $fila) {
+        $lista[] = strtolower((string) $fila['proceso']);
+    }
+    $stmt->close();
+
+    return array_values(array_unique(array_filter($lista)));
+}
+
+/**
+ * Proceso anterior que puede ofrecerse en la pantalla.
+ *
+ * Reglas (todas leídas de la BD):
+ *  1) debe existir un predecesor definido en el MISMO flujo;
+ *  2) se toma el que realmente se ejecutó en el historial de este trámite
+ *     (mismo criterio que motor.php), o el primero ordenado si no hay historial;
+ *  3) el predecesor debe pertenecer al MISMO ROL que la pantalla actual.
+ *
+ * Devuelve array(proceso, pantalla, rol_id) o null cuando no hay botón.
+ */
+function proceso_anterior(mysqli $db, array $ctx): ?array
+{
+    $flujo     = strtolower(trim((string) $ctx['flujo']));
+    $actual    = strtolower(trim((string) $ctx['proceso']));
+    $rolActual = (int) (isset($ctx['rol_id']) ? $ctx['rol_id'] : (isset($ctx['rol']) ? $ctx['rol'] : 0));
+    $nro       = (int) $ctx['nro_tramite'];
+
+    if ($flujo === '' || $actual === '' || $rolActual <= 0 || $nro <= 0) {
+        return null;
+    }
+
+    $candidatos = predecesores_flujo($db, $flujo, $actual);
+    if (!$candidatos) {
+        return null;
+    }
+
+    $elegido = null;
+    $stmt = $db->prepare("SELECT LOWER(proceso) AS proceso FROM historial
+                          WHERE nro_tramite = ? AND flujo = ? AND LOWER(proceso) <> ?
+                          ORDER BY fecha_ini DESC, id DESC");
+    $stmt->bind_param('iss', $nro, $flujo, $actual);
+    $stmt->execute();
+    foreach ($stmt->get_result() as $fila) {
+        $candidato = strtolower((string) $fila['proceso']);
+        if (in_array($candidato, $candidatos, true)) {
+            $elegido = $candidato;
+            break;
+        }
+    }
+    $stmt->close();
+
+    if ($elegido === null) {
+        sort($candidatos, SORT_NATURAL);
+        $elegido = $candidatos[0];
+    }
+
+    // Clave: el anterior debe estar definido en este flujo y ser del mismo rol.
+    $info = info_proceso($db, $flujo, $elegido);
+    if ($info === null || (int) $info['rol_id'] !== $rolActual) {
+        return null;
+    }
+    return $info;
+}
+
+/**
+ * Botón "Anterior". Solo se dibuja si proceso_anterior() encontró un predecesor
+ * válido (mismo flujo y mismo rol). Envía accion=anterior al motor del workflow.
+ */
+function render_boton_anterior(mysqli $db, array $ctx, string $clase = ''): void
+{
+    $anterior = proceso_anterior($db, $ctx);
+    if ($anterior === null) {
+        return;
+    }
+
+    $etiqueta = 'Anterior: ' . nombre_pantalla($anterior['pantalla']);
+    $clase = trim($clase);
+
+    echo '<form method="POST" action="../motor.php" class="mt-2" data-form-anterior>';
+    echo '<input type="hidden" name="flujo" value="' . esc($ctx['flujo']) . '">';
+    echo '<input type="hidden" name="proceso" value="' . esc($ctx['proceso']) . '">';
+    echo '<input type="hidden" name="nro_tramite" value="' . (int) $ctx['nro_tramite'] . '">';
+    echo '<input type="hidden" name="id_proyecto" value="' . (int) $ctx['id_proyecto'] . '">';
+    echo '<input type="hidden" name="accion" value="anterior">';
+    echo '<button type="submit" class="btn btn-outline-primary' . ($clase !== '' ? ' ' . esc($clase) : '') . '">';
+    echo '<i class="bi bi-arrow-left-circle"></i> ' . esc($etiqueta);
+    echo '</button>';
+    echo '</form>';
+}
+
 /** Destinos si/no de un proceso condicional. */
 function destinos_condicional(mysqli $db, string $flujo, string $proceso): array
 {
@@ -239,8 +362,23 @@ function guardar_pdf(mysqli $db, int $idProyecto, string $etapa, array $archivo)
     }
 
     $dir = __DIR__ . '/../uploads';
-    if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
-        return array(false, 'No se pudo crear la carpeta de archivos (uploads).');
+    if (!is_dir($dir)) {
+        if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            error_log('guardar_pdf: no se pudo crear el directorio ' . $dir);
+            return array(false, 'No se pudo crear la carpeta de archivos (uploads).');
+        }
+    }
+    // En XAMPP/LAMP el servidor web corre como "daemon" y la carpeta suele
+    // pertenecer al usuario que desplegó el código: sin permiso de escritura
+    // move_uploaded_file() falla con un mensaje genérico.
+    if (!is_writable($dir)) {
+        @chmod($dir, 0775);
+    }
+    if (!is_writable($dir)) {
+        $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
+        error_log('guardar_pdf: directorio sin escritura: ' . $dir . ' (uid=' . $uid . ')');
+        return array(false, 'La carpeta uploads no tiene permisos de escritura para el servidor web.'
+                            . ' Otorga escritura al usuario del servidor (p. ej.: chmod 775 uploads).');
     }
 
     $stmt = $db->prepare('SELECT COALESCE(MAX(version), 0) + 1 AS v FROM documento WHERE id_proyecto = ? AND etapa = ?');
@@ -248,11 +386,27 @@ function guardar_pdf(mysqli $db, int $idProyecto, string $etapa, array $archivo)
     $stmt->execute();
     $fila = $stmt->get_result()->fetch_assoc();
     $stmt->close();
-    $version = (int) $fila['v'];
+    $version = $fila ? (int) $fila['v'] : 1;
 
     $nombre = 'p' . $idProyecto . '_' . strtolower($etapa) . '_v' . $version . '_' . bin2hex(random_bytes(4)) . '.pdf';
-    if (!move_uploaded_file($archivo['tmp_name'], $dir . '/' . $nombre)) {
-        return array(false, 'No se pudo guardar el archivo en el servidor.');
+    $destino = $dir . '/' . $nombre;
+
+    // move_uploaded_file() es la vía correcta; en algunos entornos (open_basedir,
+    // montajes o ACLs) falla aunque el directorio sea escribible. Se intenta
+    // copy() como respaldo sobre el archivo ya validado como subido.
+    $guardado = @move_uploaded_file($archivo['tmp_name'], $destino);
+    if (!$guardado) {
+        $guardado = @copy($archivo['tmp_name'], $destino);
+        if ($guardado) {
+            @unlink($archivo['tmp_name']);
+        }
+    }
+    if (!$guardado) {
+        $ultimo = error_get_last();
+        $detalle = is_array($ultimo) && isset($ultimo['message']) ? $ultimo['message'] : 'error desconocido';
+        error_log('guardar_pdf: no se pudo guardar ' . $destino . ' :: ' . $detalle);
+        return array(false, 'No se pudo guardar el archivo en el servidor.'
+                            . ' Revisa los permisos de la carpeta uploads y el log de errores de PHP.');
     }
 
     $ruta = 'uploads/' . $nombre;
@@ -267,9 +421,32 @@ function guardar_pdf(mysqli $db, int $idProyecto, string $etapa, array $archivo)
     return array(true, '');
 }
 
+/** Borrador guardado de esta pantalla (lo que el usuario llenó la última vez). */
+function datos_pantalla(mysqli $db, array $ctx): array
+{
+    return proceso_datos_leer(
+        $db,
+        (int) $ctx['nro_tramite'],
+        (string) $ctx['flujo'],
+        (string) $ctx['proceso']
+    );
+}
+
 /** Entrega los datos al motor del workflow por POST (auto-envío) y termina. */
 function enviar_a_motor(array $campos): void
 {
+    // Se conserva el formulario completo como borrador del proceso para que,
+    // si se retrocede con "Anterior", la pantalla vuelva a mostrar los datos.
+    if (isset($GLOBALS['conexion']) && $GLOBALS['conexion'] instanceof mysqli) {
+        proceso_datos_guardar(
+            $GLOBALS['conexion'],
+            (int) ($campos['nro_tramite'] ?? 0),
+            (string) ($campos['flujo'] ?? ''),
+            (string) ($campos['proceso'] ?? ''),
+            proceso_datos_desde_post($_POST)
+        );
+    }
+
     echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Procesando...</title>';
     echo '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">';
     echo '<link href="../styles.css" rel="stylesheet"></head><body>';

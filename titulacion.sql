@@ -409,6 +409,21 @@ WHERE NOT EXISTS (
     WHERE correo = 'diego.condori@example.com'
 );
 
+-- --------------------------------------------------------
+
+--
+-- Borradores de las pantallas de proceso (datos al retroceder con "Anterior")
+--
+
+CREATE TABLE IF NOT EXISTS `proceso_datos` (
+  `nro_tramite` int(11) NOT NULL,
+  `flujo` varchar(3) NOT NULL,
+  `proceso` varchar(3) NOT NULL,
+  `datos` text NOT NULL,
+  `fecha_actualizacion` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`nro_tramite`,`flujo`,`proceso`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
 COMMIT;
 
 

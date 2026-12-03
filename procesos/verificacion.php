@@ -4,6 +4,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx        = pantalla_contexto($conexion, 'verificacion');
+$guardado   = datos_pantalla($conexion, $ctx);
 $nro        = (int) $ctx['nro_tramite'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
 $docs       = documentos_proyecto($conexion, (int) $ctx['id_proyecto']);
@@ -19,8 +20,8 @@ $requisitos = array(
     'perfil'    => 'Perfil del proyecto presentado en PDF y legible',
 );
 
-$respuestas    = array();
-$observaciones = '';
+$respuestas    = isset($guardado['req']) && is_array($guardado['req']) ? $guardado['req'] : array();
+$observaciones = isset($guardado['observaciones']) ? (string) $guardado['observaciones'] : '';
 $errores       = array();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -146,6 +147,7 @@ render_errores($errores);
         </div>
       </div>
     </form>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
   </div>
 </div>
 <?php pantalla_fin(); ?>

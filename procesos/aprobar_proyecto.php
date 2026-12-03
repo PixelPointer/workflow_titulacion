@@ -3,10 +3,11 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx=pantalla_contexto($conexion,'aprobar_proyecto');
+$guardado=datos_pantalla($conexion,$ctx);
 $nro=(int)$ctx['nro_tramite'];$idProyecto=(int)$ctx['id_proyecto'];$postulante=datos_postulante($conexion,$ctx['id_postulante']);$docs=documentos_proyecto($conexion,$idProyecto);$hist=historial_tramite($conexion,$nro);$previa=ultima_observacion($conexion,$nro,$ctx['proceso']);$errores=array();
 $evaluaciones=array();
 $stmt=$conexion->prepare("SELECT t.cargo,t.dictamen,t.observacion,u.nombre,u.apellido FROM tribunal t INNER JOIN usuario u ON u.id=t.docente_id WHERE t.id_proyecto=? ORDER BY FIELD(t.cargo,'PRESIDENTE','SECRETARIO','VOCAL')");$stmt->bind_param('i',$idProyecto);$stmt->execute();$r=$stmt->get_result();while($f=$r->fetch_assoc())$evaluaciones[]=$f;$stmt->close();
-$observacion='';
+$observacion=isset($guardado['observacion'])?(string)$guardado['observacion']:'';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     $decision=strtolower(trim($_POST['decision']??''));$observacion=limpiar_texto($_POST['observacion']??'',1500);
     if(!in_array($decision,array('si','no'),true))$errores[]='Selecciona una decisión.';
@@ -33,5 +34,6 @@ pantalla_inicio($ctx,'aprobar_proyecto','¿Borrador aprobado?','El tribunal revi
 <?php if($previa){?><div class="note-box note-info mb-4"><div class="note-title"><i class="bi bi-info-circle"></i> Evaluación anterior</div><?=nl2br(esc($previa['observacion']))?></div><?php } ?>
 <form method="POST" action="<?=esc(url_pantalla($ctx,'aprobar_proyecto.php'))?>"><input type="hidden" name="flujo" value="<?=esc($ctx['flujo'])?>"><input type="hidden" name="proceso" value="<?=esc($ctx['proceso'])?>"><input type="hidden" name="nro_tramite" value="<?=$nro?>">
 <div class="card-soft"><div class="card-head"><i class="bi bi-gavel"></i> Decisión del tribunal</div><div class="card-pad"><label class="form-label">Observación / dictamen</label><textarea class="form-control" name="observacion" rows="6" required minlength="10" maxlength="1500" placeholder="Indica por qué se aprueba o qué debe corregirse."><?=esc($observacion)?></textarea><div class="d-grid gap-2 mt-4"><button name="decision" value="si" class="btn btn-success btn-lg"><i class="bi bi-check-circle"></i> Sí, aprobar borrador</button><button name="decision" value="no" class="btn btn-danger btn-lg"><i class="bi bi-arrow-repeat"></i> No, enviar a corrección</button></div></div></div></form>
+<?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
 <a href="../bandeja.php" class="btn btn-outline-secondary w-100">Volver a la bandeja</a></div></div>
 <?php pantalla_fin(); ?>

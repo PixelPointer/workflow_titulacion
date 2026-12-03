@@ -31,6 +31,9 @@ $rolUsuario     = isset($_SESSION['rol']) ? nombre_rol($_SESSION['rol']) : '';
         <li class="nav-item">
           <a class="nav-link <?php echo $paginaActual === 'flujos.php' ? 'active' : ''; ?>" href="<?php echo $base; ?>flujos.php"><i class="bi bi-diagram-3"></i> Flujos</a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link <?php echo $paginaActual === 'historial.php' ? 'active' : ''; ?>" href="<?php echo $base; ?>historial.php"><i class="bi bi-clock-history"></i> Historial</a>
+        </li>
       </ul>
       <div class="d-flex align-items-center gap-3">
         <?php if ($nombreUsuario !== '') { ?>

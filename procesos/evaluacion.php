@@ -3,13 +3,14 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx = pantalla_contexto($conexion, 'evaluacion');
+$guardado = datos_pantalla($conexion, $ctx);
 $nro = (int)$ctx['nro_tramite']; $idProyecto = (int)$ctx['id_proyecto']; $usuarioId = (int)$ctx['usuario_id'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']); $docs = documentos_proyecto($conexion,$idProyecto); $hist=historial_tramite($conexion,$nro); $errores=array();
 $miembro = null;
 $stmt=$conexion->prepare("SELECT t.cargo, t.dictamen, t.observacion, u.nombre, u.apellido FROM tribunal t INNER JOIN usuario u ON u.id=t.docente_id WHERE t.id_proyecto=? AND t.docente_id=? LIMIT 1");
 $stmt->bind_param('ii',$idProyecto,$usuarioId);$stmt->execute();$miembro=$stmt->get_result()->fetch_assoc();$stmt->close();
 if (!$miembro) $errores[]='No estás registrado como integrante del tribunal de este proyecto.';
-$observacion = $miembro['observacion'] ?? '';
+$observacion = isset($guardado['observacion']) ? (string)$guardado['observacion'] : (string)($miembro['observacion'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD']==='POST' && !$errores) {
     $observacion=limpiar_texto($_POST['observacion'] ?? '',1500);
@@ -40,6 +41,7 @@ render_errores($errores);
       <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-send"></i> Registrar evaluación</button>
       <a href="../bandeja.php" class="btn btn-outline-secondary w-100 mt-2">Volver a la bandeja</a>
     </form>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
   </div>
 </div>
 <?php pantalla_fin(); ?>

@@ -3,6 +3,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx = pantalla_contexto($conexion, 'revision');
+$guardado = datos_pantalla($conexion, $ctx);
 $nro = (int) $ctx['nro_tramite'];
 $idProyecto = (int) $ctx['id_proyecto'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
@@ -11,7 +12,7 @@ $hist = historial_tramite($conexion, $nro);
 $previa = ultima_observacion($conexion, $nro, $ctx['proceso']);
 $siguiente = info_proceso($conexion, $ctx['flujo'], $ctx['proceso_siguiente']);
 
-$observacion = '';
+$observacion = isset($guardado['observacion']) ? (string) $guardado['observacion'] : '';
 $errores = array();
 $tieneBorrador = false;
 foreach ($docs as $d) {
@@ -67,6 +68,7 @@ render_errores($errores);
       <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-send-check"></i> Registrar revisión</button>
       <a href="../bandeja.php" class="btn btn-outline-secondary w-100 mt-2">Volver a la bandeja</a>
     </form>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
   </div>
 </div>
 <?php pantalla_fin(); ?>

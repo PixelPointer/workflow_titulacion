@@ -3,6 +3,7 @@
 require_once __DIR__ . '/_comun.php';
 
 $ctx = pantalla_contexto($conexion, 'otorga_aval');
+$guardado = datos_pantalla($conexion, $ctx);
 $nro = (int) $ctx['nro_tramite'];
 $idProyecto = (int) $ctx['id_proyecto'];
 $postulante = datos_postulante($conexion, $ctx['id_postulante']);
@@ -11,7 +12,7 @@ $hist = historial_tramite($conexion, $nro);
 $previa = ultima_observacion($conexion, $nro, $ctx['proceso']);
 $destSi = info_proceso($conexion, $ctx['flujo'], 'p7');
 $destNo = info_proceso($conexion, $ctx['flujo'], 'p4');
-$observacion = '';
+$observacion = isset($guardado['observacion']) ? (string) $guardado['observacion'] : '';
 $errores = array();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -50,6 +51,7 @@ render_errores($errores);
         <?php if ($destNo) { ?><div class="small text-muted">Sin aval: vuelve a <?= esc(nombre_pantalla($destNo['pantalla'])) ?>.</div><?php } ?>
       </div></div>
     </form>
+    <?php render_boton_anterior($conexion, $ctx, 'w-100'); ?>
     <a href="../bandeja.php" class="btn btn-outline-secondary w-100">Volver a la bandeja</a>
   </div>
 </div>

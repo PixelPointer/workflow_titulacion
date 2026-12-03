@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/conexion.inc.php';
+require_once __DIR__ . '/persistencia.inc.php';
 
 /* ------------------------------------------------------------------ config */
 
@@ -194,13 +195,19 @@ function cerrar_historial(mysqli $db, int $idHistorial, string $observacion): vo
     $stmt->close();
 }
 
-/** Procesos que pueden anteceder al actual (inverso de 'siguiente' y de si/no). */
+/**
+ * Procesos que pueden anteceder al actual según la BD (inverso de 'siguiente'
+ * y de si/no). El JOIN con flujo_proceso garantiza que el predecesor esté
+ * definido en el MISMO flujo, aunque la decisión venga de condicional.
+ */
 function predecesores(mysqli $db, string $flujo, string $proceso): array
 {
     $lista = [];
 
-    $sql = "SELECT DISTINCT proceso FROM flujo_proceso
-            WHERE flujo = ? AND proceso_siguiente = ? AND proceso <> ?";
+    $sql = "SELECT DISTINCT fp.proceso
+            FROM flujo_proceso fp
+            WHERE fp.flujo = ? AND LOWER(fp.proceso_siguiente) = ?
+              AND LOWER(fp.proceso) <> ?";
     $stmt = $db->prepare($sql);
     $stmt->bind_param('sss', $flujo, $proceso, $proceso);
     $stmt->execute();
@@ -209,8 +216,12 @@ function predecesores(mysqli $db, string $flujo, string $proceso): array
     }
     $stmt->close();
 
-    $sql = "SELECT DISTINCT proceso FROM condicional
-            WHERE flujo = ? AND (si = ? OR no = ?) AND proceso <> ?";
+    $sql = "SELECT DISTINCT c.proceso
+            FROM condicional c
+            INNER JOIN flujo_proceso fp
+                    ON fp.flujo = c.flujo AND LOWER(fp.proceso) = LOWER(c.proceso)
+            WHERE c.flujo = ? AND (LOWER(c.si) = ? OR LOWER(c.no) = ?)
+              AND LOWER(c.proceso) <> ?";
     $stmt = $db->prepare($sql);
     $stmt->bind_param('ssss', $flujo, $proceso, $proceso, $proceso);
     $stmt->execute();
@@ -222,28 +233,50 @@ function predecesores(mysqli $db, string $flujo, string $proceso): array
     return array_values(array_unique(array_filter($lista)));
 }
 
-/** Elige el predecesor real del trámite; si no hay historial, el primero ordenado. */
-function elegir_predecesor(mysqli $db, int $nro, string $procesoActual, array $predecesores): ?string
-{
+/**
+ * Elige el predecesor real del trámite dentro del flujo (el más reciente en el
+ * historial); si no hay historial, el primero ordenado.
+ * Solo lo acepta si existe en este flujo y es del MISMO ROL que el proceso
+ * actual, igual que la validación que muestra el botón en la pantalla.
+ */
+function elegir_predecesor(
+    mysqli $db,
+    int $nro,
+    string $flujo,
+    string $procesoActual,
+    array $predecesores,
+    int $rol
+): ?string {
     if (!$predecesores) {
         return null;
     }
-    $sql = "SELECT proceso FROM historial
-            WHERE nro_tramite = ? AND proceso <> ?
+
+    $elegido = null;
+    $sql = "SELECT LOWER(proceso) AS proceso FROM historial
+            WHERE nro_tramite = ? AND flujo = ? AND LOWER(proceso) <> ?
             ORDER BY fecha_ini DESC, id DESC";
     $stmt = $db->prepare($sql);
-    $stmt->bind_param('is', $nro, $procesoActual);
+    $stmt->bind_param('iss', $nro, $flujo, $procesoActual);
     $stmt->execute();
     foreach ($stmt->get_result() as $fila) {
         $candidato = strtolower((string) $fila['proceso']);
         if (in_array($candidato, $predecesores, true)) {
-            $stmt->close();
-            return $candidato;
+            $elegido = $candidato;
+            break;
         }
     }
     $stmt->close();
-    sort($predecesores, SORT_NATURAL);
-    return $predecesores[0];
+
+    if ($elegido === null) {
+        sort($predecesores, SORT_NATURAL);
+        $elegido = $predecesores[0];
+    }
+
+    $info = obtener_proceso($db, $flujo, $elegido);
+    if ($info === null || (int) $info['rol_id'] !== $rol) {
+        return null;
+    }
+    return $elegido;
 }
 
 /** Resuelve si/no desde la tabla condicional. */
@@ -495,6 +528,15 @@ try {
         cerrar_historial($conexion, (int) $activo['id'], $observacion);
         $payload['historial_cerrado'] = (int) $activo['id'];
 
+        // Al retroceder, el botón "Anterior" envía también los campos que el
+        // usuario tenía escritos: se guardan como borrador de este proceso.
+        if ($accion === 'anterior') {
+            $datosPantalla = proceso_datos_desde_post($_POST);
+            if ($datosPantalla !== array()) {
+                proceso_datos_guardar($conexion, $nroTramite, $flujo, $proceso, $datosPantalla);
+            }
+        }
+
         if ($tipoProc === 'i') {
             actualizar_proyecto_p1($conexion, $nroTramite);
         }
@@ -502,9 +544,12 @@ try {
         /* --- Calcular destino ------------------------------------------ */
         if ($accion === 'anterior') {
             $pred = predecesores($conexion, $flujo, $proceso);
-            $destino = elegir_predecesor($conexion, $nroTramite, $proceso, $pred);
+            $destino = elegir_predecesor($conexion, $nroTramite, $flujo, $proceso, $pred, $rolProc);
             if ($destino === null) {
-                throw new MotorException('El proceso ' . strtoupper($proceso) . ' no tiene proceso anterior.', 400);
+                throw new MotorException(
+                    'El proceso ' . strtoupper($proceso) . ' no tiene un proceso anterior del mismo rol en este flujo.',
+                    400
+                );
             }
         } elseif ($tipoProc === 'c') {
             if ($accion !== 'si' && $accion !== 'no') {
@@ -521,6 +566,7 @@ try {
         }
 
         if ($destino === null) {
+            proceso_datos_borrar($conexion, $nroTramite);
             marcar_proyecto_finalizado($conexion, $nroTramite);
             $payload['finalizado'] = true;
             $payload['url'] = url_bandeja($flujo, $nroTramite, $idProyecto > 0 ? $idProyecto : null);
