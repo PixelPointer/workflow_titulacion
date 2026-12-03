@@ -3,19 +3,14 @@ session_start();
 require_once __DIR__ . '/conexion.inc.php';
 require_once __DIR__ . '/persistencia.inc.php';
 
-/* ------------------------------------------------------------------ config */
-
 const DESTINO_LOGIN      = 'index.php';
 const DESTINO_BANDEJA    = 'bandeja.php';
 const DESTINO_DESPACHADOR = 'despachador.php';
 const PREFIJO_PANTALLAS  = 'procesos/';
-const USAR_DESPACHADOR   = true;   // false => redirige directo a procesos/<pantalla>.php
-const MARCAR_APROBADO_AL_FINALIZAR = true; // p11 => proyecto.estado_academico='APROBADO'
+const USAR_DESPACHADOR   = true;   
+const MARCAR_APROBADO_AL_FINALIZAR = true; 
 const MAX_OBSERVACION    = 2000;
 
-/* ---------------------------------------------------------------- helpers */
-
-/** Errores de validación controlados: el código es el status HTTP a devolver. */
 class MotorException extends RuntimeException {}
 
 function motor_param(string $nombre, $defecto = '')
@@ -34,7 +29,6 @@ function motor_texto($valor): string
     return trim((string) $valor);
 }
 
-/** Códigos de flujo/proceso: solo caracteres seguros y longitud acotada. */
 function motor_codigo($valor): string
 {
     $valor = strtolower(motor_texto($valor));
@@ -64,7 +58,6 @@ function normalizar_accion($valor): string
     return $mapa[$v] ?? '';
 }
 
-/** Acepta `accion`, `decision` o el name del botón pulsado. */
 function leer_accion(): string
 {
     $origenes = [
@@ -107,7 +100,6 @@ function motor_error(string $mensaje, int $codigo = 400): void
     exit;
 }
 
-/** Construye la URL de la siguiente pantalla (contrato documentado arriba). */
 function url_proceso(string $flujo, string $proceso, int $nro, ?int $idProyecto, string $pantalla): string
 {
     $params = [
@@ -138,7 +130,6 @@ function url_bandeja(string $flujo, int $nro, ?int $idProyecto): string
     return DESTINO_BANDEJA . '?' . http_build_query($params);
 }
 
-/** Fila de definición del proceso (validada contra flujo_proceso). */
 function obtener_proceso(mysqli $db, string $flujo, string $proceso): ?array
 {
     $sql = "SELECT id, flujo, proceso, proceso_siguiente, tipo, rol_id, pantalla
@@ -151,7 +142,6 @@ function obtener_proceso(mysqli $db, string $flujo, string $proceso): ?array
     return $fila ?: null;
 }
 
-/** Fila activa (sin fecha_fin) del trámite; la más reciente si hubiera varias. */
 function historial_activo(mysqli $db, int $nro): ?array
 {
     $sql = "SELECT id, flujo, proceso, usuario_id FROM historial
@@ -195,11 +185,7 @@ function cerrar_historial(mysqli $db, int $idHistorial, string $observacion): vo
     $stmt->close();
 }
 
-/**
- * Procesos que pueden anteceder al actual según la BD (inverso de 'siguiente'
- * y de si/no). El JOIN con flujo_proceso garantiza que el predecesor esté
- * definido en el MISMO flujo, aunque la decisión venga de condicional.
- */
+
 function predecesores(mysqli $db, string $flujo, string $proceso): array
 {
     $lista = [];
@@ -233,12 +219,6 @@ function predecesores(mysqli $db, string $flujo, string $proceso): array
     return array_values(array_unique(array_filter($lista)));
 }
 
-/**
- * Elige el predecesor real del trámite dentro del flujo (el más reciente en el
- * historial); si no hay historial, el primero ordenado.
- * Solo lo acepta si existe en este flujo y es del MISMO ROL que el proceso
- * actual, igual que la validación que muestra el botón en la pantalla.
- */
 function elegir_predecesor(
     mysqli $db,
     int $nro,
@@ -279,7 +259,6 @@ function elegir_predecesor(
     return $elegido;
 }
 
-/** Resuelve si/no desde la tabla condicional. */
 function destino_condicional(mysqli $db, string $flujo, string $proceso, string $decision): ?string
 {
     $sql = "SELECT si, no FROM condicional WHERE flujo = ? AND proceso = ? LIMIT 1";
@@ -298,7 +277,6 @@ function destino_condicional(mysqli $db, string $flujo, string $proceso, string 
     return $destino === '' ? null : $destino;
 }
 
-/** Crea el proyecto cuando el proceso inicial llega sin nro_tramite. */
 function crear_proyecto(mysqli $db, int $usuarioId): array
 {
     $modalidad = strtoupper(motor_texto(motor_param('modalidad', 'PROYECTO')));
@@ -337,8 +315,6 @@ function crear_proyecto(mysqli $db, int $usuarioId): array
             (nro_tramite, id_postulante, tutor_id, tutor, titulo, modalidad, estado_academico)
             VALUES (?, ?, ?, ?, ?, ?, 'EN_PROCESO')";
 
-    // Reintenta si otro proceso concurrentemente tomó el mismo nro_tramite.
-    // Tipos: i(nro), s(id_postulante), i(tutor_id), s(tutor), s(titulo), s(modalidad).
     for ($intento = 0; $intento < 4; $intento++) {
         $stmtMax = $db->prepare("SELECT COALESCE(MAX(nro_tramite), 0) + 1 AS n FROM proyecto FOR UPDATE");
         $stmtMax->execute();
@@ -360,7 +336,6 @@ function crear_proyecto(mysqli $db, int $usuarioId): array
     throw new RuntimeException('No se pudo generar un nro_tramite único.');
 }
 
-/** Actualiza datos de proyecto enviados por la pantalla p1 antes de avanzar. */
 function actualizar_proyecto_p1(mysqli $db, int $nro): void
 {
     $idPostulante = motor_texto(motor_param('id_postulante', ''));
@@ -399,8 +374,6 @@ function marcar_proyecto_finalizado(mysqli $db, int $nro): void
     $stmt->close();
 }
 
-/* --------------------------------------------------- 1) sesión y parámetros */
-
 if (empty($_SESSION['id'])) {
     redirigir(DESTINO_LOGIN);
 }
@@ -420,8 +393,6 @@ $idProyParam = (int) motor_param('id_proyecto', 0);
 $accion     = leer_accion();
 $observacion = strip_tags(motor_texto(motor_param('observacion', '')));
 
-/* -------------------------------------- 2) definición del proceso y su rol */
-
 try {
     $proc = obtener_proceso($conexion, $flujo, $proceso);
 } catch (Throwable $e) {
@@ -431,13 +402,13 @@ if (!$proc) {
     motor_error("El proceso '{$proceso}' no existe en el flujo '{$flujo}'.", 404);
 }
 
-$tipoProc = strtolower((string) $proc['tipo']); // 'i' | 'p' | 'c' | 'f'
+$tipoProc = strtolower((string) $proc['tipo']); 
 $rolProc  = $proc['rol_id'] !== null ? (int) $proc['rol_id'] : 0;
 if ($rolProc > 0 && $rolSesion !== $rolProc) {
     motor_error('Su rol no tiene permiso para ejecutar este proceso.', 403);
 }
 
-/* ---------------------------- 3) transacción: trámite, historial y proyecto */
+
 
 $conexion->autocommit(false);
 $conexion->begin_transaction();
@@ -459,7 +430,6 @@ $payload = [
 ];
 
 try {
-    /* --- resolver el identificador del trámite ------------------------- */
     $nroTramite = $nroParam;
     $idProyecto = $idProyParam;
 
@@ -494,11 +464,9 @@ try {
     $payload['nro_tramite'] = $nroTramite;
     $payload['id_proyecto'] = $idProyecto > 0 ? $idProyecto : null;
 
-    /* --- fila activa: coincide con el proceso solicitado ---------------- */
     $activo = historial_activo($conexion, $nroTramite);
 
     if ($accion === '' || $accion === 'iniciar') {
-        // Modo entrada: no se transiciona, solo se garantiza el registro abierto.
         if ($activo === null) {
             $idNuevo = abrir_historial($conexion, $nroTramite, $flujo, $proceso, $usuarioId);
             $payload['historial_abierto'] = $idNuevo;
@@ -511,9 +479,7 @@ try {
         $destino  = $proceso;
         $datosProc = $proc;
     } else {
-        // Modo transición: se cierra la fila activa y se abre la del destino.
         if ($activo === null) {
-            // Auto-recuperación: no había fila abierta; se documenta con una apertura y cierre.
             $idRec = abrir_historial($conexion, $nroTramite, $flujo, $proceso, $usuarioId);
             cerrar_historial($conexion, $idRec, $observacion);
             $activo = ['id' => $idRec, 'proceso' => $proceso];
@@ -528,8 +494,6 @@ try {
         cerrar_historial($conexion, (int) $activo['id'], $observacion);
         $payload['historial_cerrado'] = (int) $activo['id'];
 
-        // Al retroceder, el botón "Anterior" envía también los campos que el
-        // usuario tenía escritos: se guardan como borrador de este proceso.
         if ($accion === 'anterior') {
             $datosPantalla = proceso_datos_desde_post($_POST);
             if ($datosPantalla !== array()) {
@@ -541,7 +505,6 @@ try {
             actualizar_proyecto_p1($conexion, $nroTramite);
         }
 
-        /* --- Calcular destino ------------------------------------------ */
         if ($accion === 'anterior') {
             $pred = predecesores($conexion, $flujo, $proceso);
             $destino = elegir_predecesor($conexion, $nroTramite, $flujo, $proceso, $pred, $rolProc);
@@ -590,7 +553,6 @@ try {
         }
     }
 
-    // Modo entrada: la URL apunta a la pantalla del proceso actual.
     if ($payload['url'] === null) {
         $payload['proceso_destino'] = $proceso;
         $payload['pantalla'] = (string) $proc['pantalla'];
